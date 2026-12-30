@@ -278,6 +278,13 @@ test("a date in an open box is a deadline only when it says so", async (t) => {
   for (const item of ["The scan is slow. Measured 2026-10-07.", "ESLint 10 is out (10.12.0 on 2026-10-06)", "Loose match (reviewer, 2026-10-07; stays medium)", "Ship by 20 Jan 2027"]) assert.ok(!(await overdue(item)), item);
 });
 
+test("a date with an ordinal day in an open box", async (t) => {
+  const s = sandbox(t);
+  assert.deepEqual(rules(await s.check("- [ ] Ship by 20th Dec 2026")), ["checkbox.overdue"]);
+  assert.deepEqual(rules(await s.check("- [ ] Ship by 20th Jan 2027")), []);
+  assert.deepEqual(rules(await s.check("- [x] Ship by 20th Dec 2026")), []);
+});
+
 /** Merge a branch the way GitHub does, then delete it. */
 function mergeAndDelete(s: Sandbox, name: string) {
   s.git("switch", "-qc", name);

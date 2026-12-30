@@ -46,3 +46,14 @@ test("dates that do not exist are not dates", () => {
   assert.equal(parseDate("12 Runs 2026"), null);
   assert.equal(parseDate("24 Dec"), null);
 });
+
+test("dates with ordinal days", () => {
+  const dec20 = new Date(2026, 11, 20).getTime();
+  for (const text of ["20th Dec 2026", "20th December 2026", "20th of December 2026", "December 20th, 2026", "Dec 20th 2026", "20 Dec 2026", "Dec 20, 2026", "2026-12-20"]) {
+    assert.equal(parseDate(text)?.getTime(), dec20, text);
+  }
+  assert.equal(parseDate("1st Mar 2027")?.getTime(), new Date(2027, 2, 1).getTime());
+  assert.equal(parseDate("2nd of March 2027")?.getTime(), new Date(2027, 2, 2).getTime());
+  assert.equal(parseDate("March 3rd, 2027")?.getTime(), new Date(2027, 2, 3).getTime());
+  for (const text of ["31st Feb 2026", "20th Dec", "the 20th century", "12th Runs 2026", "12 of March 2026", "Fixed 3 of May 2026 bugs"]) assert.equal(parseDate(text), null, text);
+});

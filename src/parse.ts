@@ -102,6 +102,7 @@ export function readBlocks(source: string): Block[] {
 }
 
 const PM_RUN = /^(npm|pnpm|yarn|bun)\s+(?:(?:--prefix|-C|--filter|--cwd|-w)\s+\S+\s+)?(?:run(?:-script)?\s+(?:(?:--prefix|-C|--filter|--cwd|-w|--workspace)[\s=]+\S+\s+)?(\w[\w:.-]*)(?=\s|$)|(test|start)\b)/;
+const PM_SHORTHAND = /^(pnpm|yarn)\s+(build|dev|lint|format|typecheck)(?=\s|$)/;
 const FILE_RUNNER = /^(?:node|python3?|bash|sh|zsh|tsx|bun|deno run|swift)\s+/;
 const NAME = "[A-Za-z0-9][\\w.-]*(?:/[\\w.-]+)*";
 const BRANCH_IN_PROSE = new RegExp(
@@ -255,6 +256,11 @@ function command(cmd: string, at: number, add: Add): void {
       }
       // Bun and yarn run test and start differently, so only npm's count.
       if (pm[2] || pm[1] === "npm") add("script", index, text, name, { pm: pm[1], base });
+      continue;
+    }
+    const shorthand = PM_SHORTHAND.exec(text);
+    if (shorthand) {
+      add("script", index, text, shorthand[2], { pm: shorthand[1], base, shorthand: "yes" });
       continue;
     }
     const make = /^make\s+([a-zA-Z][\w-]*)$/.exec(text);

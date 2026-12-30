@@ -47,6 +47,16 @@ test("commands: scripts and make targets that do not exist", async (t) => {
   assert.deepEqual(rules(await s.check("```bash\nnpm run gone\n```", "AGENTS.md")), ["script.missing"]);
 });
 
+test("commands: discovers .cursorrules when checking scripts", async (t) => {
+  const s = sandbox(t);
+  s.write("package.json", JSON.stringify({ scripts: { test: "node --test" } }));
+
+  assert.deepEqual(
+    rules(await s.check("Run `npm run gone`.", ".cursorrules")),
+    ["script.missing"],
+  );
+});
+
 test("a tree called clean that is not", async (t) => {
   const s = sampleRepo(t);
   assert.deepEqual(rules(await s.check("The working tree is clean.")), []);

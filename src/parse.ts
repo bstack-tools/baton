@@ -109,7 +109,7 @@ const BRANCH_IN_PROSE = new RegExp(
   "gi",
 );
 const BRANCHY = /^(?:feat|feature|fix|chore|docs|refactor|test|ci|release|hotfix|design)\/[\w.-]+$/;
-const EXT = /\.(?:tsx?|jsx?|mjs|cjs|jsonc?|mdx?|py|swift|sh|ya?ml|html|css|toml|lock|txt|csv|png|svg|zip|astro|vue|go|rs|sql|xlsx|pdf|plist)$/;
+const EXT = /\.(?:tsx?|jsx?|mjs|cjs|jsonc?|mdx?|py|swift|sh|ya?ml|html|css|toml|lock|txt|csv|png|svg|zip|astro|vue|go|rs|c|h|cpp|java|kt|rb|php|cs|sql|xlsx|pdf|plist)$/;
 const GH_URL = /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/(issues|pull)\/(\d+)/g;
 const ADVISORY = /\bGHSA(?:-[a-z0-9]{4}){3}\b/g;
 const HASH_REF = /(?:(\b[\w.-]+(?:\/[\w.-]+)?)\s*)?#(\d{1,6})\b/g;

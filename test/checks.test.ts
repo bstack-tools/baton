@@ -23,6 +23,32 @@ test("commits: described as merged, but only on a side branch", async (t) => {
   assert.deepEqual(rules(await s.check(`The fix ${sha} is not merged.`)), []);
 });
 
+for (const ext of ["c", "h", "cpp", "java", "kt", "rb", "php", "cs"]) {
+  test(`paths: report a deleted top-level .${ext} file only`, async (t) => {
+    const s = sandbox(t);
+    const name = `main.${ext}`;
+    const claim = `Edit \`${name}\`.`;
+    assert.deepEqual(rules(await s.check(`Edit \`never.${ext}\`.`)), []);
+    s.write(`src/${name}`, "nested\n");
+    s.git("add", "src");
+    s.git("commit", "-qm", "Add nested file");
+    assert.deepEqual(rules(await s.check(claim)), []);
+
+    s.git("rm", `src/${name}`);
+    s.git("commit", "-qm", "Remove nested file");
+    assert.deepEqual(rules(await s.check(claim)), []);
+
+    s.write(name, "root\n");
+    s.git("add", name);
+    s.git("commit", "-qm", "Add root file");
+    assert.deepEqual(rules(await s.check(claim)), []);
+
+    s.git("rm", name);
+    s.git("commit", "-qm", "Remove root file");
+    assert.deepEqual(rules(await s.check(claim)), ["path.missing"]);
+  });
+}
+
 test("paths: silent when it never existed, specific when it did", async (t) => {
   const s = sampleRepo(t);
   assert.deepEqual(rules(await s.check("Next is `src/report.ts`, like `their/repo.ts`.")), []);

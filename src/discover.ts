@@ -13,6 +13,8 @@ const INSTRUCTIONS = /^(?:AGENTS|CLAUDE|GEMINI|copilot-instructions)\.md$/;
 
 /** A slash command, skill or template for handoffs is not a handoff. */
 const TOOLING = /\/\.[\w-]+\/(?:.*\/)?(?:commands|skills|agents|prompts)\/|\/(?:commands|prompts|templates?)\/[^/]+$|template[^/]*$/i;
+/** People write HANDOFF.md. In these folders, handoff.md is a part of a tool that writes them. */
+const TOOL_PART = /\/(?:skills|commands|prompts|templates?|fixtures)\/(?:.*\/)?handoff\.md$/;
 
 /** Whether a folder holds copies, output or other people's code. */
 const passOver = (name: string) =>
@@ -26,7 +28,7 @@ export function docKind(file: string): DocKind | null {
   // On Windows, join() hands us backslashes; the patterns below use slashes.
   const path = file.replace(/\\/g, "/");
   const name = basename(path);
-  if (HANDOFF.test(name)) return TOOLING.test(path) ? null : "handoff";
+  if (HANDOFF.test(name)) return TOOLING.test(path) || TOOL_PART.test(path) ? null : "handoff";
   if (INSTRUCTIONS.test(name) || /\/\.cursor\/rules\/[^/]+\.mdc?$/.test(path)) return "instructions";
   if (/\/\.github\/instructions\/(?:[^/]+\/)*[^/]+\.instructions\.md$/.test(path)) return "instructions";
   return null;

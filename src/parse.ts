@@ -245,6 +245,8 @@ function command(cmd: string, at: number, add: Add): void {
       add("path", index, text, cleanPath(cd[1]), { command: "yes" });
       continue;
     }
+    // "cd <your-app>" and "cd $APP" could be anywhere, and so could what runs there.
+    if (/^cd\s+["']?[<$]/.test(text)) return;
     const pm = PM_RUN.exec(text);
     if (pm) {
       const name = pm[2] ?? pm[3];

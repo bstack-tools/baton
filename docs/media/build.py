@@ -122,6 +122,12 @@ def hero(c,phone):
     o+=t(48,211,'CATCH THE HANDOFF',94,c['ink'],DISPLAY,'letter-spacing="1"')+t(48,325,'THAT WENT STALE.',94,GOLD,DISPLAY,'letter-spacing="1"')
     return 800,1180,o+t(48,410,SUB,40,c['ink'],TEXT,'font-weight="600"')+f'<g transform="translate(-832 420)">{handover()}</g>'
 
+def social(c):
+    "The card that shows when someone shares a link to the repo. GitHub asks for 1280 by 640."
+    o=track(c,1600,800,176,132,1010)+title(c,84,118)
+    o+=t(84,290,'CATCH THE HANDOFF',112,c['ink'],DISPLAY,'letter-spacing="1.5"')+t(84,422,'THAT WENT STALE.',112,GOLD,DISPLAY,'letter-spacing="1.5"')
+    return 1600,800,o+t(84,522,SUB,46,c['ink'],TEXT,'font-weight="600"')+f'<g transform="translate(0 40)">{handover()}</g>'
+
 # The four claims in the README's terminal example, which is a real run.
 CLAIMS=(('Work is on branch','feat/checkout','It was merged and deleted'),('The working tree is','clean','src/cart.js changed'),
         ('Move the rates out of','src/old-tax.js','That file was removed'),('Before you commit, run','npm run lint','There is no lint script'))
@@ -144,6 +150,13 @@ def checked(c,phone):
         y=top+lane*i;o+=t(48,y+146,i+1,96,c['line'],DISPLAY,'opacity=".9"')+t(126,y+66,a,42,c['ink'],TEXT,'font-weight="600"')+chip(126,y+124,b,34)+cross(153,y+178)+t(196,y+193,v,46,GOLD,TEXT,'font-weight="700"')
     return w,h,o
 
+def render(page,w,h,body,radius):
+    page.set_viewport_size({'width':w,'height':h})
+    page.set_content(f'<!doctype html>{FONTS}<style>*{{margin:0}}svg{{display:block;border-radius:{radius}px}}</style><svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>',wait_until='networkidle')
+    if not page.evaluate("Promise.all(['Anton','Barlow Condensed','JetBrains Mono'].map(f=>document.fonts.load('700 40px \"'+f+'\"'))).then(r=>r.every(f=>f.length))"):raise SystemExit('A font did not load.')
+    page.wait_for_timeout(200)
+    return Image.open(io.BytesIO(page.screenshot(omit_background=True)))
+
 def main():
     here=Path(__file__).parent
     with sync_playwright() as play:
@@ -151,11 +164,10 @@ def main():
         for name,draw in(('hero',hero),('checked',checked)):
             for phone in(False,True):
                 for dark in(False,True):
-                    w,h,body=draw(colours(dark),phone);page.set_viewport_size({'width':w,'height':h})
-                    page.set_content(f'<!doctype html>{FONTS}<style>*{{margin:0}}svg{{display:block;border-radius:28px}}</style><svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>',wait_until='networkidle')
-                    if not page.evaluate("Promise.all(['Anton','Barlow Condensed','JetBrains Mono'].map(f=>document.fonts.load('700 40px \"'+f+'\"'))).then(r=>r.every(f=>f.length))"):raise SystemExit('A font did not load.')
-                    page.wait_for_timeout(200)
+                    w,h,body=draw(colours(dark),phone)
                     file=here/f"{name}{'-mobile' if phone else ''}-{'dark' if dark else 'light'}.webp"
-                    Image.open(io.BytesIO(page.screenshot(omit_background=True))).save(file,quality=88,method=6);print(file.name,file.stat().st_size//1024,'KB')
+                    render(page,w,h,body,28).save(file,quality=88,method=6);print(file.name,file.stat().st_size//1024,'KB')
+        w,h,body=social(colours(True));file=here/'social.png'
+        render(page,w,h,body,0).convert('RGB').resize((1280,640),Image.LANCZOS).save(file,optimize=True);print(file.name,file.stat().st_size//1024,'KB')
 
 if __name__=='__main__':main()

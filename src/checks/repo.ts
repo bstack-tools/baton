@@ -101,6 +101,7 @@ export const branches: Check = async (ctx) => {
     for (const repo of [ctx.repo, ...ctx.others]) found ||= await exists(repo, c.value);
     if (found) continue;
     seen.add(c.value);
+    if (!(await ctx.repo.seesAllBranches())) continue;
     const merge = (await ctx.repo.merges()).get(c.value);
     // A squash merge leaves no trace in git, but the PR remembers its branch.
     const pull = ctx.github?.pullFrom.get(c.value);
@@ -135,7 +136,7 @@ export const branchesKept: Check = async (ctx) => {
     const main = await ctx.repo.mainName();
     const left = new Set([...(await ctx.repo.localBranches()), ...(await ctx.repo.remoteBranches())]);
     left.delete(main);
-    if (left.size) continue;
+    if (left.size || !(await ctx.repo.seesAllBranches())) continue;
     const other = allProse(ctx).find((x) => x !== b && /\bbranches\b[^.;]{0,20}\bdeleted\b|\bdeleted\b[^.;]{0,30}\bbranches\b/i.test(x.text));
     const also = other ? ` Line ${other.line} already says they were deleted.` : "";
     out.push(finding("stale", "branch.kept", { line: lineOf(b, m.index) }, `This says the branches were kept, but only ${main} exists.${also}`));
@@ -221,7 +222,7 @@ export const release: Check = async (ctx) => {
   for (const b of prose(ctx)) {
     const m = /\b(?:latest|current|newest) (?:release|version|tag)\b[^.\n|]{0,20}?\bv?(\d+\.\d+\.\d+)(?![\w.]*\d-)/i.exec(b.text);
     // "The latest version of Bun (1.1.0)" is about Bun.
-    if (!m || /\b(?:of|for|from)\b/i.test(m[0])) continue;
+    if (!m || /\b(?:of|for|from)\b/i.test(m[0]) || /\b(?:assum\w+|suppos\w+|if|e\.g\.)[^.;]{0,30}$/i.test(b.text.slice(0, m.index))) continue;
     newest ??= [...(await ctx.repo.list(["tag"])), ctx.github?.release ?? ""]
       .map((t) => /^v?(\d+\.\d+\.\d+)$/.exec(t)?.[1] ?? "")
       .filter(Boolean)
@@ -262,6 +263,16 @@ export const freshness: Check = async (ctx) => {
   return out;
 };
 
+/**
+ * The folder a handoff is about. "formal/HANDOFF.md" covers formal/, and
+ * "plugins/a/docs/HANDOFF.md" covers plugins/a/. One in docs/ covers the repo.
+ */
+export function coveredBy(self: string): string {
+  const parts = self.split(/[\\/]/).slice(0, -1);
+  const kept = parts.findIndex((p) => /^\.|docs?$|^(?:notes|plans?|planning|handoffs?|memory)$/i.test(p));
+  return (kept < 0 ? parts : parts.slice(0, kept)).join("/");
+}
+
 /** Commits on HEAD since the file was last written, newest first. */
 export async function landedSince(ctx: Pick<Context, "doc" | "repo">): Promise<{ sha: string; subject: string }[]> {
   const self = relative(ctx.repo.root, ctx.doc.file);
@@ -273,6 +284,7 @@ export async function landedSince(ctx: Pick<Context, "doc" | "repo">): Promise<{
   // Untracked, edited or outside the repo: the clock on the file is all we have.
   // Git dates have no fractions, so round up or a commit made just before counts.
   range ??= [`--since=${Math.ceil((await stat(ctx.doc.file)).mtimeMs / 1000)}`, "HEAD"];
-  const lines = await ctx.repo.list(["log", "--format=%H%x09%s", ...range]);
+  const about = self.startsWith("..") ? "" : coveredBy(self);
+  const lines = await ctx.repo.list(["log", "--format=%H%x09%s", ...range, ...(about ? ["--", `:(top)${about}`] : [])]);
   return lines.map((l) => ({ sha: l.slice(0, 40), subject: l.slice(41) }));
 }

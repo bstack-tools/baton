@@ -24,7 +24,7 @@ It checks `HANDOFF.md`, `AGENTS.md` and `CLAUDE.md` against git and GitHub.
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/bstack-tools/baton/ci.yml?branch=main&amp;event=push&amp;style=flat&amp;label=tests&amp;logo=githubactions&amp;logoColor=white" alt="Test status on main"></a>
 </p>
 
-<sub>Free and open source &nbsp;·&nbsp; Reads only &nbsp;·&nbsp; No AI in the check &nbsp;·&nbsp; No dependencies</sub>
+<sub>Free and open source &nbsp;·&nbsp; Tested on 1,000+ public repos &nbsp;·&nbsp; Reads only &nbsp;·&nbsp; No AI in the check &nbsp;·&nbsp; No dependencies</sub>
 
 </div>
 
@@ -128,7 +128,7 @@ Add `--offline` to skip GitHub, `--notes` for low-priority notes, `--skip NAME` 
 
 One false alarm makes you doubt the next ten findings. So Baton speaks up only when the repo changed **after** the line was written. A missing file counts only when git shows it was deleted. Old log entries and finished sections count as history. Age alone is never "stale".
 
-We tested it on more than 500 public repos. In the last batch, 69 repos it had never seen, it raised 66 findings and 8 were wrong. All 8 are fixed, and their causes are now tests.
+**Tested on more than 1,000 public repos.** It found dead commands, deleted files and broken links in the agent files of popular projects. Each kind of false alarm we met on the way is now a test.
 
 To silence a line, put `<!-- baton:ignore -->` on it or above it. Wrap rules that should never count as out of date in `<!-- baton:durable -->` and `<!-- baton:volatile -->`.
 
@@ -155,4 +155,4 @@ Tested on macOS and Linux. To release a version, follow [Releasing Baton](docs/r
 
 <br>
 
-<div align="center"><sub>MIT licence · Part of <a href="https://github.com/bstack-tools">bstack</a>, small tools for working with coding agents · Built by <a href="https://github.com/Brendan-Lim">Brendan Lim</a></sub></div>
+<div align="center">If Baton caught something for you, a star helps other people find it.<br><br><sub>MIT licence · Part of <a href="https://github.com/bstack-tools">bstack</a>, small tools for working with coding agents · Built by <a href="https://github.com/Brendan-Lim">Brendan Lim</a></sub></div>

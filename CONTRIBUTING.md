@@ -9,7 +9,7 @@ Baton finds lines in `HANDOFF.md`, `AGENTS.md` and `CLAUDE.md` that are no longe
 1. Pick an [open issue](https://github.com/bstack-tools/baton/issues) that nobody is assigned to, and comment with a [short plan](#write-a-short-plan).
 2. Wait to be assigned, then make the change and its tests on a new branch.
 3. Check that `npm test` and `npm run types` pass.
-4. Open a pull request that links the issue and does only what it asks.
+4. Open a pull request that links the issue, does only what it asks, and has the template filled in.
 
 ## Pick an issue
 
@@ -24,11 +24,11 @@ Each issue has a **Done when** section. That section is the whole job: if everyt
 
 ### Write a short plan
 
-Before an issue is assigned to you, say in a few sentences how you will tackle it:
+Before an issue is assigned to you, say in a few sentences how you will tackle it. For an `Easy` issue, two sentences are enough:
 
 - **What you will change**, and in which file or function
-- **What you will test**: at least one line Baton should flag, and one where it should stay quiet
-- **Anything you are unsure about**
+- **What you will test**: at least one line or file Baton should flag or find, and one it should leave alone
+- **Anything you are unsure about**, if there is something
 
 For example:
 
@@ -38,7 +38,7 @@ Use your own words. It does not have to be perfect, and you can change your mind
 
 ## Set up
 
-You need git and [Node.js](https://nodejs.org) 24.13 or later. Baton is tested on macOS and Linux. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install).
+You need git and [Node.js](https://nodejs.org) 24.13 or later. Baton is tested on macOS and Linux. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install), because some tests fail without it. If you cannot, say so in your pull request, and we will go by GitHub's checks.
 
 Fork the repo on GitHub, then:
 
@@ -103,7 +103,7 @@ node --test test/checks.test.ts
 node --test --test-name-pattern="make" test/checks.test.ts
 ```
 
-**Then try it on a real project.** Run Baton on a repo that has an `AGENTS.md` or `CLAUDE.md`, once on `main` and once on your branch. Look at each new finding and ask: is that line really wrong? If not, you have found a case to fix and test.
+**Then try it on a real project.** This is optional for `Easy` issues, and expected for `Medium` and `Hard` ones. Run Baton on a repo that has an `AGENTS.md` or `CLAUDE.md`, once on `main` and once on your branch. Look at each new finding and ask: is that line really wrong? If not, you have found a case to fix and test.
 
 ## Keep to these limits
 

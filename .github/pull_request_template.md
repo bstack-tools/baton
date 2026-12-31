@@ -6,7 +6,7 @@ Fixes #
 
 ## How I checked it
 
-<!-- Which lines of the issue's "Done when" have a test? Which real project did you try it on, and what did Baton say? -->
+<!-- Which lines of the issue's "Done when" have a test? If you tried it on a real project, which one, and what did Baton say? -->
 
 ## AI tools
 

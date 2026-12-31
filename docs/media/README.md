@@ -10,3 +10,5 @@ python3 docs/media/build.py
 ```
 
 It uses your installed Chrome and fetches the fonts from Google Fonts. The four claims in `checked-*` are the ones in the README's terminal example, which is a real run.
+
+`social.png` is the card people see when they share a link to the repo. GitHub does not read it from here: upload it by hand under Settings > General > Social preview.

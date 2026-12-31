@@ -116,15 +116,23 @@ export function openRepo(root: string, online = true) {
    * Branches on the remote. The local copy of this list keeps branches the
    * remote has deleted, so ask the remote itself when online.
    */
-  const remoteBranches = once(async () => {
+  const remote = once(async () => {
     if (online) {
       const live = await run("git", ["-C", root, "ls-remote", "--heads", "origin"], { timeout: 8_000 });
-      if (live) return new Set([...live.matchAll(/refs\/heads\/(\S+)/g)].map((m) => m[1]));
+      if (live) return { names: new Set([...live.matchAll(/refs\/heads\/(\S+)/g)].map((m) => m[1])), all: true };
       if (live === null && (await list(["remote"])).includes("origin")) gaps.add("Branches on the remote: it did not answer, so this used the list from your last fetch.");
     }
     const refs = await list(["for-each-ref", "--format=%(refname)", "refs/remotes"]);
-    return new Set(refs.map((r) => r.replace(/^refs\/remotes\/[^/]+\//, "")).filter((r) => r !== "HEAD"));
+    // A single-branch clone never hears about the others, so it cannot say that one is gone.
+    const fetches = await list(["config", "--get-all", "remote.origin.fetch"]);
+    return {
+      names: new Set(refs.map((r) => r.replace(/^refs\/remotes\/[^/]+\//, "")).filter((r) => r !== "HEAD")),
+      all: !fetches.length || fetches.some((f) => f.includes("refs/heads/*")),
+    };
   });
+  const remoteBranches = async () => (await remote()).names;
+  /** Whether the list above is all of them. */
+  const seesAllBranches = async () => (await remote()).all;
 
   /** Merged branch names, from merge commit subjects, with the merge's sha. */
   const merges = once(async () => {
@@ -174,6 +182,17 @@ export function openRepo(root: string, online = true) {
     }
     return out;
   });
+
+  /** Submodules whose files are not here, so nothing can be said about what is in them. */
+  const absentSubmodules = once(async () => {
+    const links = (await list(["ls-files", "-s"])).filter((l) => l.startsWith("160000 "));
+    return links.map((l) => l.slice(l.indexOf("\t") + 1)).filter((dir) => !existsSync(join(root, dir, ".git")));
+  });
+  const inAbsentSubmodule = async (path: string) => (await absentSubmodules()).some((dir) => path === dir || path.startsWith(`${dir}/`));
+
+  /** Files that a commit added. */
+  const addedIn = async (sha: string) =>
+    ((await git(["show", "--no-renames", "--diff-filter=A", "--name-only", "--format=", "-z", sha])) ?? "").split("\0").filter(Boolean);
 
   /** Which of these shas are commits here. */
   const commits = async (shas: string[]) => {
@@ -232,7 +251,7 @@ export function openRepo(root: string, online = true) {
   });
 
   return {
-    root, online, git, text, list, branch, head, mainline, mainName, localBranches, remoteBranches,
-    merges, files, removed, commits, isAncestor, linesAt, dirty, packages, slug, origin, gaps,
+    root, online, git, text, list, branch, head, mainline, mainName, localBranches, remoteBranches, seesAllBranches,
+    merges, files, removed, inAbsentSubmodule, addedIn, commits, isAncestor, linesAt, dirty, packages, slug, origin, gaps,
   };
 }

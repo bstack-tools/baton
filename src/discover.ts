@@ -25,9 +25,14 @@ export const inScope = (path: string) => !path.split(/[\\/]/).slice(0, -1).some(
 
 /** Which kind of file this is, or null when Baton has no business reading it. */
 export function docKind(file: string): DocKind | null {
-  const name = basename(file);
-  if (HANDOFF.test(name)) return TOOLING.test(file) || TOOL_PART.test(file) ? null : "handoff";
-  if (INSTRUCTIONS.test(name) || /\/\.cursor\/rules\/[^/]+\.mdc?$/.test(file)) return "instructions";
+  const normalized = file.replace(/\\/g, "/");
+  const name = basename(normalized);
+  if (HANDOFF.test(name)) return TOOLING.test(normalized) || TOOL_PART.test(normalized) ? null : "handoff";
+  if (
+    INSTRUCTIONS.test(name) ||
+    /(?:^|\/)\.cursor\/rules\/[^/]+\.mdc?$/.test(normalized) ||
+    /(?:^|\/)\.claude\/rules\/.+\.md$/.test(normalized)
+  ) return "instructions";
   return null;
 }
 

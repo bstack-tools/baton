@@ -26,6 +26,12 @@ test("Copilot instruction files are found, lookalikes are not", () => {
   assert.equal(docKind("/r/.github/copilot-instructions.md"), "instructions");
   assert.equal(docKind("/r/.cursor/rules/web.mdc"), "instructions");
   assert.equal(docKind("/r/HANDOFF.md"), "handoff");
+  // Windows paths arrive with backslashes (join in discover).
+  assert.equal(docKind(String.raw`C:\r\.github\instructions\web.instructions.md`), "instructions");
+  assert.equal(docKind(String.raw`C:\r\.github\instructions\api\rest.instructions.md`), "instructions");
+  assert.equal(docKind(String.raw`C:\r\.github\web.instructions.md`), null);
+  assert.equal(docKind(String.raw`C:\r\.cursor\rules\web.mdc`), "instructions");
+  assert.equal(docKind(String.raw`C:\r\.claude\commands\handoff.md`), null);
 });
 
 test("a Copilot instruction file is discovered and checked", async (t) => {

@@ -389,6 +389,56 @@ test("links out of the repo are left alone, and many broken ones are one problem
   assert.deepEqual(found.map((f) => f.message), ["4 links here go to files that do not exist: docs/a.md (line 1), docs/b.md (line 2), docs/c.md (line 3), and 1 more on line 4."]);
 });
 
+test("reference link definitions flag missing files on their line and ignore non-file notes", async (t) => {
+  const s = sandbox(t);
+  s.write("docs/here.md", "hi\n");
+
+  for (const def of [
+    "[g]: docs/gone.md",
+    "[g]: gone.md",
+    "[g]: <docs/gone.md>",
+    "[g]: docs/gone.md \"The guide\"",
+    "[g]: docs/gone.md#setup",
+    "[g]: gone.md#setup",
+    "   [g]: docs/gone.md",
+  ]) {
+    assert.deepEqual(rules(await s.check(def)), ["link.broken"], def);
+  }
+
+  for (const safe of [
+    "[g]: docs/here.md",
+    "[g]: https://example.com/gone.md",
+    "[g]: mailto:a@example.com",
+    "[g]: #setup",
+    "[^1]: docs/gone.md",
+    "[Note]: important",
+    "[Note]: see docs/gone.md for more",
+    "`[g]: docs/gone.md`",
+    "```md\n[g]: docs/gone.md\n```",
+    "    [g]: docs/gone.md",
+  ]) {
+    assert.deepEqual(rules(await s.check(safe)), [], safe);
+  }
+
+  const block = await s.check("[a]: docs/one.md\n[b]: docs/here.md\n[c]: docs/three.md");
+  assert.deepEqual(
+    block.map((f) => [f.rule, f.line]),
+    [
+      ["link.broken", 1],
+      ["link.broken", 3],
+    ],
+  );
+
+  const mixed = await s.check("See [inline](docs/missing.md) and [ref][g].\n\n[g]: docs/other.md");
+  assert.deepEqual(
+    mixed.map((f) => [f.rule, f.line]),
+    [
+      ["link.broken", 1],
+      ["link.broken", 3],
+    ],
+  );
+});
+
 test("an empty section, a CMake target, and a commit after the one named", async (t) => {
   const s = sampleRepo(t);
   s.git("remote", "add", "origin", s.root);

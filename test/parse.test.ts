@@ -46,3 +46,25 @@ test("dates that do not exist are not dates", () => {
   assert.equal(parseDate("12 Runs 2026"), null);
   assert.equal(parseDate("24 Dec"), null);
 });
+
+test("reference link definitions extract paths with exact lines, skipping footnotes and prose", () => {
+  const md = [
+    "[a]: docs/one.md",
+    "  [b]: <docs/two.md> \"Two\"",
+    "   [c]: gone.md#setup",
+    "    [code]: docs/four.md",
+    "[^1]: docs/foot.md",
+    "[Note]: important",
+    "[Note]: see docs/gone.md for more",
+    "`[tick]: docs/tick.md`",
+  ].join("\n");
+  const found = extractClaims(readBlocks(md)).filter((c) => c.kind === "link");
+  assert.deepEqual(
+    found.map((c) => [c.line, c.value]),
+    [
+      [1, "docs/one.md"],
+      [2, "docs/two.md"],
+      [3, "gone.md#setup"],
+    ],
+  );
+});

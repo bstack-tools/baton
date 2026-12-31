@@ -13,8 +13,6 @@ const INSTRUCTIONS = /^(?:AGENTS|CLAUDE|GEMINI|copilot-instructions)\.md$/;
 
 /** A slash command, skill or template for handoffs is not a handoff. */
 const TOOLING = /\/\.[\w-]+\/(?:.*\/)?(?:commands|skills|agents|prompts)\/|\/(?:commands|prompts|templates?)\/[^/]+$|template[^/]*$/i;
-/** People write HANDOFF.md. In these folders, handoff.md is a part of a tool that writes them. */
-const TOOL_PART = /\/(?:skills|commands|prompts|templates?|fixtures)\/(?:.*\/)?handoff\.md$/;
 
 /** Whether a folder holds copies, output or other people's code. */
 const passOver = (name: string) =>
@@ -26,8 +24,9 @@ export const inScope = (path: string) => !path.split(/[\\/]/).slice(0, -1).some(
 /** Which kind of file this is, or null when Baton has no business reading it. */
 export function docKind(file: string): DocKind | null {
   const name = basename(file);
-  if (HANDOFF.test(name)) return TOOLING.test(file) || TOOL_PART.test(file) ? null : "handoff";
-  if (INSTRUCTIONS.test(name) || /\/\.cursor\/rules\/[^/]+\.mdc?$/.test(file) || /\/\.github\/instructions\/(?:[^/]+\/)*[^/]+\.instructions\.md$/.test(file)) return "instructions";
+  if (HANDOFF.test(name)) return TOOLING.test(file) ? null : "handoff";
+  if (INSTRUCTIONS.test(name) || /\/\.cursor\/rules\/[^/]+\.mdc?$/.test(file)) return "instructions";
+  if (/\/\.github\/instructions\/(?:[^/]+\/)*[^/]+\.instructions\.md$/.test(file)) return "instructions";
   return null;
 }
 

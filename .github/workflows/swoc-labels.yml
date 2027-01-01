@@ -1,0 +1,52 @@
+name: SWoC labels
+
+# SWoC scores the labels on the pull request, not on the issue, so copy them over.
+# pull_request_target can write labels on pull requests from forks. That is safe only
+# because nothing here checks out or runs the pull request's code. Keep it that way.
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize, ready_for_review]
+
+permissions:
+  issues: read
+  pull-requests: write
+
+concurrency:
+  group: swoc-labels-${{ github.event.pull_request.number }}
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Copy the labels from the issue that is assigned to the author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          labels=$(gh api graphql -F pr="$PR" -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -f query='
+            query($owner: String!, $name: String!, $pr: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  author { login }
+                  labels(first: 50) { nodes { name } }
+                  closingIssuesReferences(first: 10) {
+                    nodes { repository { nameWithOwner } labels(first: 50) { nodes { name } } assignees(first: 10) { nodes { login } } }
+                  }
+                }
+              }
+            }' --jq '
+            def levels: map(select(. == "Easy" or . == "Medium" or . == "Hard"));
+            .data.repository.pullRequest as $p
+            | [$p.labels.nodes[].name] as $have
+            | [$p.closingIssuesReferences.nodes[]
+                | select(.repository.nameWithOwner == env.GITHUB_REPOSITORY)
+                | select(any(.assignees.nodes[]; .login == $p.author.login))
+                | [.labels.nodes[].name] | select(index("SWoC27")) | levels[]] | unique
+            | if length == 1 and ($have | levels | length) == 0 then "SWoC27", .[0] else empty end')
+          if [ -z "$labels" ]; then
+            echo "Nothing to add: already labelled, or no SWoC27 issue with one level that is assigned to the author."
+            exit 0
+          fi
+          echo "$labels" | jq -R . | jq -s '{labels: .}' | gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --input - --silent
+          echo "Added: $labels"

@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { basename, dirname, join, normalize, relative } from "node:path";
 import type { Claim, Finding } from "../types.ts";
 import { expandHome, type Removal } from "../git.ts";
+import { anchorsIn, sameName } from "../headings.ts";
 import { FUTURE, GONE, plural, withoutCode } from "../text.ts";
 import { allProse, claimsOf, finding, knewOf, saysGone, type Check, type Context } from "./context.ts";
 
@@ -162,10 +164,27 @@ const STAND_IN = /(?:^|\/)(?:x{1,3}|xyz|foo|bar|baz)(?:\.\w+)?$/i;
 /** The sentence allows for the file not being here. */
 const MAY_BE_ABSENT = /\b(?:if (?:it |they )?(?:exists?|(?:is |are )?(?:present|available))|(?:when|where) (?:present|available)|(?:enterprise|private|internal) (?:repo(?:sitory)?|edition|fork))\b/i;
 
+/** "#L12" is a line, and "#top" is the top of any page. */
+const NOT_A_HEADING = /^(?:L\d+(?:C\d+)?(?:-L?\d+(?:C\d+)?)?|top|:~:.*)?$/i;
+
+/** The heading a link names, when the file it opens has none like it. */
+async function missingHeading(file: string, link: string): Promise<string | null> {
+  let name = /#(.*)$/.exec(link)?.[1] ?? "";
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    // Keep the raw text when it is not valid encoding.
+  }
+  if (!/\.md$/i.test(file) || NOT_A_HEADING.test(name) || /[<>{}*]|\.\.\.|…/.test(name)) return null;
+  const names = anchorsIn(await readFile(file, "utf8").catch(() => "<h1>"));
+  return !names || names.has(sameName(name).replace(/^user-content-/, "")) ? null : name;
+}
+
 /** A markdown link or @import that goes nowhere. */
 export const links: Check = async (ctx) => {
   const out: Finding[] = [];
   const broken: { claim: Claim; name: string }[] = [];
+  const headless: { claim: Claim; name: string }[] = [];
   for (const c of claimsOf(ctx, "link")) {
     // Only instruction files have imports. A bare "@name" is a person.
     if (c.meta.import && (ctx.doc.kind !== "instructions" || !/[./]/.test(c.value))) continue;
@@ -179,7 +198,12 @@ export const links: Check = async (ctx) => {
     // "[text](url)" and "[link](./target.html)" show how to write one.
     if (/^(?:url|link|path|file|href|target|address|source)$/i.test(target) || /^\[(?:text|link|label|link text|title)\]/i.test(c.raw)) continue;
     const full = target.startsWith("~") ? expandHome(target) : join(dirname(ctx.doc.file), target);
-    if (existsSync(full) || existsSync(join(ctx.repo.root, target))) continue;
+    const there = [full, join(ctx.repo.root, target)].find((f) => existsSync(f));
+    if (there) {
+      const name = c.meta.import ? null : await missingHeading(there, c.value);
+      if (name) headless.push({ claim: c, name: `${target}#${name}` });
+      continue;
+    }
     // A link out of the repo is for a layout this copy may not have, such as a submodule's.
     const inRepo = relative(ctx.repo.root, full);
     if (inRepo.startsWith("..") || (await ctx.repo.inAbsentSubmodule(inRepo)) || (await ctx.repo.inAbsentSubmodule(target))) continue;
@@ -190,6 +214,8 @@ export const links: Check = async (ctx) => {
   }
   if (broken.length < 4) for (const { claim, name } of broken) out.push(finding("stale", "link.broken", claim, `This links to ${name}, which does not exist.`));
   else out.push(finding("stale", "link.broken", broken[0].claim, `${broken.length} links here go to files that do not exist: ${several(broken)}.`));
+  if (headless.length < 4) for (const { claim, name } of headless) out.push(finding("suspect", "link.heading", claim, `This links to ${name}, but that file has no heading with that name.`));
+  else out.push(finding("suspect", "link.heading", headless[0].claim, `${headless.length} links here go to headings that do not exist: ${several(headless)}.`));
   return out;
 };
 

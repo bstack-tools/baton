@@ -188,7 +188,7 @@ export function extractClaims(blocks: Block[]): Claim[] {
     }
     for (const m of noCode.matchAll(LINK_DEF)) {
       const target = m[3] ?? m[4];
-      if (NON_REPO_LINK.test(target) || !looksLikePath(target.replace(/[#?].*$/, ""))) continue;
+      if (NON_REPO_LINK.test(target) || !looksLikeRefPath(target)) continue;
       add("link", m.index + m[1].length, m[2], target);
     }
     for (const m of text.matchAll(GH_URL)) {
@@ -354,6 +354,13 @@ function looksLikePath(s: string): boolean {
   // Scoped packages, absolute routes, email-like tokens and flags.
   if (/^[@/#-]/.test(s) || /^[\w.-]+@/.test(s)) return false;
   return s.includes("/") || EXT.test(cleanPath(s));
+}
+
+function looksLikeRefPath(target: string): boolean {
+  const path = target.replace(/[#?].*$/, "");
+  if (!looksLikePath(path)) return false;
+  // A bare slash alone ("n/a", "yes/no") is prose shorthand unless anchored or typed as a file/dir.
+  return /^(?:\.\.?\/)/.test(path) || path.endsWith("/") || EXT.test(cleanPath(path));
 }
 
 function inUrl(text: string, index: number): boolean {

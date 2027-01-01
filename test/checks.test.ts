@@ -400,6 +400,8 @@ test("reference link definitions flag missing files on their line and ignore non
     "[g]: docs/gone.md \"The guide\"",
     "[g]: docs/gone.md#setup",
     "[g]: gone.md#setup",
+    "[g]: ./docs/setup",
+    "[g]: docs/missing/",
     "   [g]: docs/gone.md",
   ]) {
     assert.deepEqual(rules(await s.check(def)), ["link.broken"], def);
@@ -411,6 +413,10 @@ test("reference link definitions flag missing files on their line and ignore non
     "[g]: mailto:a@example.com",
     "[g]: #setup",
     "[^1]: docs/gone.md",
+    "[Owner]: n/a",
+    "[Default]: yes/no",
+    "[Owner]: <n/a>",
+    "[Status]: pass/fail",
     "[Note]: important",
     "[Note]: see docs/gone.md for more",
     "`[g]: docs/gone.md`",

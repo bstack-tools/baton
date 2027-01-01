@@ -52,8 +52,11 @@ test("reference link definitions extract paths with exact lines, skipping footno
     "[a]: docs/one.md",
     "  [b]: <docs/two.md> \"Two\"",
     "   [c]: gone.md#setup",
+    "   [d]: ./docs/setup",
     "    [code]: docs/four.md",
     "[^1]: docs/foot.md",
+    "[Owner]: n/a",
+    "[Default]: yes/no",
     "[Note]: important",
     "[Note]: see docs/gone.md for more",
     "`[tick]: docs/tick.md`",
@@ -65,6 +68,7 @@ test("reference link definitions extract paths with exact lines, skipping footno
       [1, "docs/one.md"],
       [2, "docs/two.md"],
       [3, "gone.md#setup"],
+      [4, "./docs/setup"],
     ],
   );
 });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { unlinkSync } from "node:fs";
 import { test } from "node:test";
 import { rules, sampleRepo, sandbox, type Sandbox } from "./helpers.ts";
 
@@ -23,6 +24,32 @@ test("commits: described as merged, but only on a side branch", async (t) => {
   assert.deepEqual(rules(await s.check(`The fix ${sha} is not merged.`)), []);
 });
 
+for (const ext of ["c", "h", "cpp", "java", "kt", "rb", "php", "cs"]) {
+  test(`paths: report a deleted top-level .${ext} file only`, async (t) => {
+    const s = sandbox(t);
+    const name = `main.${ext}`;
+    const claim = `Edit \`${name}\`.`;
+    assert.deepEqual(rules(await s.check(`Edit \`never.${ext}\`.`)), []);
+    s.write(`src/${name}`, "nested\n");
+    s.git("add", "src");
+    s.git("commit", "-qm", "Add nested file");
+    assert.deepEqual(rules(await s.check(claim)), []);
+
+    s.git("rm", `src/${name}`);
+    s.git("commit", "-qm", "Remove nested file");
+    assert.deepEqual(rules(await s.check(claim)), []);
+
+    s.write(name, "root\n");
+    s.git("add", name);
+    s.git("commit", "-qm", "Add root file");
+    assert.deepEqual(rules(await s.check(claim)), []);
+
+    s.git("rm", name);
+    s.git("commit", "-qm", "Remove root file");
+    assert.deepEqual(rules(await s.check(claim)), ["path.missing"]);
+  });
+}
+
 test("paths: silent when it never existed, specific when it did", async (t) => {
   const s = sampleRepo(t);
   assert.deepEqual(rules(await s.check("Next is `src/report.ts`, like `their/repo.ts`.")), []);
@@ -45,6 +72,16 @@ test("commands: scripts and make targets that do not exist", async (t) => {
   assert.deepEqual(rules(await s.check("Run `npm run gone`, `npm run trial` and `npm test`.", "AGENTS.md")), ["script.missing"]);
   assert.deepEqual(rules(await s.check("Run `make build` then `make ship`.", "AGENTS.md")), ["make.missing"]);
   assert.deepEqual(rules(await s.check("```bash\nnpm run gone\n```", "AGENTS.md")), ["script.missing"]);
+});
+
+test("commands: discovers .cursorrules when checking scripts", async (t) => {
+  const s = sandbox(t);
+  s.write("package.json", JSON.stringify({ scripts: { test: "node --test" } }));
+
+  assert.deepEqual(
+    rules(await s.check("Run `npm run gone`.", ".cursorrules")),
+    ["script.missing"],
+  );
 });
 
 test("a tree called clean that is not", async (t) => {
@@ -278,6 +315,13 @@ test("a date in an open box is a deadline only when it says so", async (t) => {
   for (const item of ["The scan is slow. Measured 2026-10-07.", "ESLint 10 is out (10.12.0 on 2026-10-06)", "Loose match (reviewer, 2026-10-07; stays medium)", "Ship by 20 Jan 2027"]) assert.ok(!(await overdue(item)), item);
 });
 
+test("a date with an ordinal day in an open box", async (t) => {
+  const s = sandbox(t);
+  assert.deepEqual(rules(await s.check("- [ ] Ship by 20th Dec 2026")), ["checkbox.overdue"]);
+  assert.deepEqual(rules(await s.check("- [ ] Ship by 20th Jan 2027")), []);
+  assert.deepEqual(rules(await s.check("- [x] Ship by 20th Dec 2026")), []);
+});
+
 /** Merge a branch the way GitHub does, then delete it. */
 function mergeAndDelete(s: Sandbox, name: string) {
   s.git("switch", "-qc", name);
@@ -389,6 +433,62 @@ test("links out of the repo are left alone, and many broken ones are one problem
   assert.deepEqual(found.map((f) => f.message), ["4 links here go to files that do not exist: docs/a.md (line 1), docs/b.md (line 2), docs/c.md (line 3), and 1 more on line 4."]);
 });
 
+test("reference link definitions flag missing files on their line and ignore non-file notes", async (t) => {
+  const s = sandbox(t);
+  s.write("docs/here.md", "hi\n");
+
+  for (const def of [
+    "[g]: docs/gone.md",
+    "[g]: gone.md",
+    "[g]: <docs/gone.md>",
+    "[g]: docs/gone.md \"The guide\"",
+    "[g]: docs/gone.md#setup",
+    "[g]: gone.md#setup",
+    "[g]: ./docs/setup",
+    "[g]: docs/missing/",
+    "   [g]: docs/gone.md",
+  ]) {
+    assert.deepEqual(rules(await s.check(def)), ["link.broken"], def);
+  }
+
+  for (const safe of [
+    "[g]: docs/here.md",
+    "[g]: https://example.com/gone.md",
+    "[g]: mailto:a@example.com",
+    "[g]: #setup",
+    "[^1]: docs/gone.md",
+    "[Owner]: n/a",
+    "[Default]: yes/no",
+    "[Owner]: <n/a>",
+    "[Status]: pass/fail",
+    "[Note]: important",
+    "[Note]: see docs/gone.md for more",
+    "`[g]: docs/gone.md`",
+    "```md\n[g]: docs/gone.md\n```",
+    "    [g]: docs/gone.md",
+  ]) {
+    assert.deepEqual(rules(await s.check(safe)), [], safe);
+  }
+
+  const block = await s.check("[a]: docs/one.md\n[b]: docs/here.md\n[c]: docs/three.md");
+  assert.deepEqual(
+    block.map((f) => [f.rule, f.line]),
+    [
+      ["link.broken", 1],
+      ["link.broken", 3],
+    ],
+  );
+
+  const mixed = await s.check("See [inline](docs/missing.md) and [ref][g].\n\n[g]: docs/other.md");
+  assert.deepEqual(
+    mixed.map((f) => [f.rule, f.line]),
+    [
+      ["link.broken", 1],
+      ["link.broken", 3],
+    ],
+  );
+});
+
 test("an empty section, a CMake target, and a commit after the one named", async (t) => {
   const s = sampleRepo(t);
   s.git("remote", "add", "origin", s.root);
@@ -412,4 +512,43 @@ test("a missing command counts when the file tells you to run it", async (t) => 
   assert.deepEqual(await found("It says `npm run lint` exists, which is not true."), []);
   assert.deepEqual(await found("The zip is generated by `make tiles` in **shop-tools**."), []);
   assert.deepEqual(await found("Run `make tiles` in **shop-tools**."), []);
+});
+
+test("pnpm and yarn shorthand reports only likely scripts as suspect", async (t) => {
+  const s = sandbox(t);
+  s.write("package.json", "{}");
+  for (const manager of ["pnpm", "yarn"]) {
+    for (const name of ["build", "dev", "lint", "format", "typecheck"]) {
+      const findings = await s.check("Run `" + manager + " " + name + " --fix` before pushing.");
+      assert.deepEqual(findings.map((f) => [f.rule, f.severity]), [["script.missing", "suspect"]]);
+    }
+    const findings = await s.check("```sh\n" + manager + " lint\n```");
+    assert.deepEqual(findings.map((f) => [f.rule, f.severity]), [["script.missing", "suspect"]]);
+  }
+  for (const manager of ["npm", "pnpm", "yarn"]) {
+    const findings = await s.check("Run `" + manager + " run lint`.");
+    assert.deepEqual(findings.map((f) => [f.rule, f.severity]), [["script.missing", "stale"]]);
+  }
+  const paired = await s.check("Run `pnpm lint`.\n\nRun `pnpm run lint`.");
+  assert.deepEqual(paired.map((f) => [f.rule, f.severity]), [["script.missing", "stale"]]);
+  const other = ["pnpm tsc", "pnpm install", "pnpm lint:css", "yarn add left-pad", "yarn", "npm lint", "bun lint", "pnpm --filter web lint"];
+  for (const cmd of other) {
+    assert.deepEqual(rules(await s.check("Run `" + cmd + "`.")), [], cmd);
+  }
+});
+
+test("pnpm and yarn shorthand stays quiet without evidence of a missing script", async (t) => {
+  const s = sandbox(t);
+  const commands = "Run `pnpm lint` or `yarn lint`.";
+  assert.deepEqual(rules(await s.check(commands)), []);
+  s.write("package.json", "{}");
+  const bin = s.write("node_modules/.bin/lint", "");
+  for (const manager of ["pnpm", "yarn"]) {
+    assert.deepEqual(rules(await s.check("Run `" + manager + " lint`.")), []);
+  }
+  unlinkSync(bin);
+  s.write("packages/web/package.json", JSON.stringify({ scripts: { lint: "eslint ." } }));
+  assert.deepEqual(rules(await s.check(commands)), []);
+  s.write("package-lock.json", "{}");
+  assert.deepEqual(rules(await s.check(commands)), ["manager.mismatch"]);
 });

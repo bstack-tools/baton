@@ -2,7 +2,7 @@
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-const DATE = /\b(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})|([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4}))\b/;
+const DATE = /\b(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})(?:(?:st|nd|rd|th)(?:\s+of)?)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})|([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4}))\b/;
 
 /**
  * The first full date in a string, as local midnight. A date without a year is

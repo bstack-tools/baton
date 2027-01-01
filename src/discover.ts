@@ -9,7 +9,7 @@ const FROZEN = /(?:^|[-_])(?:archived?|baseline|snapshot|backup|history)s?$/i;
 const HIDDEN_OK = new Set([".github", ".claude", ".cursor"]);
 
 const HANDOFF = /^(?:HANDOFF(?:[-_ ].*)?|handoff(?:-.*\d{4}-\d{2}-\d{2})?|STATE|STATUS|PROJECT_CONTEXT|PROJECT_STATUS)\.md$/;
-const INSTRUCTIONS = /^(?:AGENTS|CLAUDE|GEMINI|copilot-instructions)\.md$/;
+const INSTRUCTIONS = /^(?:AGENTS|CLAUDE|GEMINI|copilot-instructions)\.md$|^\.cursorrules$/;
 
 /** A slash command, skill or template for handoffs is not a handoff. */
 const TOOLING = /\/\.[\w-]+\/(?:.*\/)?(?:commands|skills|agents|prompts)\/|\/(?:commands|prompts|templates?)\/[^/]+$|template[^/]*$/i;

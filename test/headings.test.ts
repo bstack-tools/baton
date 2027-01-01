@@ -106,6 +106,22 @@ test("links: no opinion on a heading when the file can name its own places", asy
   }
 });
 
+test("links: no opinion on a heading when the file includes another one", async (t) => {
+  const s = sandbox(t);
+  const found = async (text: string) => {
+    s.write("docs/guide.md", `# Guide\n\n${text}`);
+    return rules(await s.check("See [it](docs/guide.md#deploy)."));
+  };
+  for (const text of [
+    "<!--@include: ./deploy.md-->\n", "<!-- @include: ./deploy.md{3,} -->\n", "- Step\n\n  <!--@include: ./deploy.md-->\n",
+    "--8<-- \"deploy.md\"\n", "--8<--\ndeploy.md\n--8<--\n", "!!! note\n\n    --8<-- \"deploy.md\"\n",
+  ]) assert.deepEqual(await found(text), [], text);
+  // Shown as an example, or put inside a code block, it adds no heading.
+  for (const text of [
+    "Write `<!--@include: ./deploy.md-->` or `--8<-- \"deploy.md\"`.\n", `${FENCE}\n--8<-- "deploy.sh"\n${FENCE}\n`, "<!-- include the rest later -->\n",
+  ]) assert.deepEqual(await found(text), ["link.heading"], text);
+});
+
 test("links: lines, other files and missing files are not about headings", async (t) => {
   const s = sandbox(t);
   s.write("docs/guide.md", "# Guide\n");

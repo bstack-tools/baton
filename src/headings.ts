@@ -6,6 +6,9 @@ const LIST_MARK = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/;
 /** An HTML heading, or a tag that can be linked to. Attributes may be on lines of their own. */
 const HTML_TARGET = /<h[1-6]\b|<[a-z][^<>]*\s(?:id|name)\s*=/i;
 
+/** A line that puts another file here, in VitePress and in MkDocs. */
+const INCLUDE = /<!--\s*@include:|--8<--/;
+
 /** An invisible mark inside some emoji, which a link may leave out. Accents can be typed in two ways. */
 export const sameName = (s: string) => s.normalize("NFC").replace(/[\ufe0f\u200d]/g, "").toLowerCase();
 
@@ -59,6 +62,7 @@ export function anchorsIn(source: string): Set<string> | null {
       if (!indented && /^(`+|~+)$/.test(text) && text.startsWith(fence)) fence = "";
       continue;
     }
+    if (INCLUDE.test(line.replace(CODE, ""))) unsure = true;
     if (comment || (!indented && text.startsWith("<!--"))) {
       comment = !text.includes("-->");
       paragraph = [];

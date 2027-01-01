@@ -115,6 +115,7 @@ test("freshness counts commits, and stops once the newest is named", async (t) =
 
 test("links, imports, checkboxes and versions", async (t) => {
   const s = sampleRepo(t);
+  s.write("PLAN.md", "# X\n");
   assert.deepEqual(rules(await s.check("[a](PLAN.md#x) [b](gone.md) [c](https://x.y/z.md) `[d](nope.md)`")), ["link.broken"]);
   assert.deepEqual(rules(await s.check("@AGENTS.md", "CLAUDE.md")), ["import.missing"]);
   assert.deepEqual(rules(await s.check("- [ ] Ship by 20 Dec 2026\n- [x] Did by 1 Dec 2026\n- [ ] Later, 30 Dec 2026\n- [ ] Added 1 Dec 2026")), ["checkbox.overdue"]);

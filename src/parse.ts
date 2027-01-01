@@ -102,20 +102,24 @@ export function readBlocks(source: string): Block[] {
 }
 
 const PM_RUN = /^(npm|pnpm|yarn|bun)\s+(?:(?:--prefix|-C|--filter|--cwd|-w)\s+\S+\s+)?(?:run(?:-script)?\s+(?:(?:--prefix|-C|--filter|--cwd|-w|--workspace)[\s=]+\S+\s+)?(\w[\w:.-]*)(?=\s|$)|(test|start)\b)/;
-const FILE_RUNNER = /^(?:node|python3?|bash|sh|zsh|tsx|bun|deno run|swift)\s+/;
+const PM_SHORTHAND = /^(pnpm|yarn)\s+(build|dev|lint|format|typecheck)(?=\s|$)/;
+const FILE_RUNNER = /^(?:node|python3?|bash|sh|zsh|tsx|bun|deno run|swift|uv run(?:\s+python3?)?)\s+/;
 const NAME = "[A-Za-z0-9][\\w.-]*(?:/[\\w.-]+)*";
 const BRANCH_IN_PROSE = new RegExp(
   `\\b(?:branch(?:es)?)(?:\\s+(?:is|called|named))?(?:\\s*:\\s*|\\s+)(?:\\*\\*)?(?:\`(${NAME})\`|(${NAME.replace(")*", ")+")}))`,
   "gi",
 );
 const BRANCHY = /^(?:feat|feature|fix|chore|docs|refactor|test|ci|release|hotfix|design)\/[\w.-]+$/;
-const EXT = /\.(?:tsx?|jsx?|mjs|cjs|jsonc?|mdx?|py|swift|sh|ya?ml|html|css|toml|lock|txt|csv|png|svg|zip|astro|vue|go|rs|sql|xlsx|pdf|plist)$/;
+const EXT = /\.(?:tsx?|jsx?|mjs|cjs|jsonc?|mdx?|py|swift|sh|ya?ml|html|css|toml|lock|txt|csv|png|svg|zip|astro|vue|go|rs|c|h|cpp|java|kt|rb|php|cs|sql|xlsx|pdf|plist)$/;
 const GH_URL = /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/(issues|pull)\/(\d+)/g;
 const ADVISORY = /\bGHSA(?:-[a-z0-9]{4}){3}\b/g;
 const HASH_REF = /(?:(\b[\w.-]+(?:\/[\w.-]+)?)\s*)?#(\d{1,6})\b/g;
 const NUMBERED = /\b(\d[\d,]*)\s+(?:(\w+)\s+)?(views|checks|tests|suites|replays|assertions|specs)\b/gi;
 /** A target may hold one level of brackets, as in Next.js's `app/(shop)/page.tsx`. */
 const LINK = /\[[^\]\n]*\]\(\s*<?((?:[^()<>\s]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)/g;
+/** Reference link definition: `  [id]: docs/gone.md "title"`. Four spaces is an indented code block. */
+const LINK_DEF = /^([ ]{0,3})(\[(?!\^)[^\]\n]+\]:[ \t]*(?:<([^<>\n]+)>|([^\s<>\n]+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*)$/gm;
+const NON_REPO_LINK = /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i;
 
 /** Words before "#12" that mean "in this repo" rather than naming another one. */
 const REF_WORD = /^(?:prs?|pull|requests?|issues?|mrs?|and|or|to|in|see|with|from|by|merged?|closed?|open(?:ed)?|draft|fix(?:es|ed)?|of|on|for|is|the|after|before|until|both|also|then|while|as|via|at|against|once|when|if|watch|review|closes?|like|than|behind|under|this|that|now)$/i;
@@ -180,8 +184,13 @@ export function extractClaims(blocks: Block[]): Claim[] {
     const prose = noCode.replace(/https?:\/\/\S+/g, (s) => " ".repeat(s.length));
 
     for (const m of noCode.matchAll(LINK)) {
-      if (/^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(m[1])) continue;
+      if (NON_REPO_LINK.test(m[1])) continue;
       add("link", m.index, m[0], m[1]);
+    }
+    for (const m of noCode.matchAll(LINK_DEF)) {
+      const target = m[3] ?? m[4];
+      if (NON_REPO_LINK.test(target) || !looksLikeRefPath(target)) continue;
+      add("link", m.index + m[1].length, m[2], target);
     }
     for (const m of text.matchAll(GH_URL)) {
       add("ref", m.index, m[0], m[4], { owner: m[1], repo: m[2], label: `${m[2]}#${m[4]}` });
@@ -257,6 +266,11 @@ function command(cmd: string, at: number, add: Add): void {
       }
       // Bun and yarn run test and start differently, so only npm's count.
       if (pm[2] || pm[1] === "npm") add("script", index, text, name, { pm: pm[1], base });
+      continue;
+    }
+    const shorthand = PM_SHORTHAND.exec(text);
+    if (shorthand) {
+      add("script", index, text, shorthand[2], { pm: shorthand[1], base, shorthand: "yes" });
       continue;
     }
     const make = /^make\s+([a-zA-Z][\w-]*)$/.exec(text);
@@ -346,6 +360,13 @@ function looksLikePath(s: string): boolean {
   // Scoped packages, absolute routes, email-like tokens and flags.
   if (/^[@/#-]/.test(s) || /^[\w.-]+@/.test(s)) return false;
   return s.includes("/") || EXT.test(cleanPath(s));
+}
+
+function looksLikeRefPath(target: string): boolean {
+  const path = target.replace(/[#?].*$/, "");
+  if (!looksLikePath(path)) return false;
+  // A bare slash alone ("n/a", "yes/no") is prose shorthand unless anchored or typed as a file/dir.
+  return /^(?:\.\.?\/)/.test(path) || path.endsWith("/") || EXT.test(cleanPath(path));
 }
 
 function inUrl(text: string, index: number): boolean {

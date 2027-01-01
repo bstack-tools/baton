@@ -210,10 +210,14 @@ export const scripts: Check = async (ctx) => {
   const packages = wanted.length ? await ctx.repo.packages() : [];
   const out: Finding[] = [];
   const seen = new Set<string>();
-  for (const c of wanted) {
+  // An explicit run is stronger evidence than shorthand for the same name.
+  for (const c of wanted.toSorted((a, b) => Number(!!a.meta.shorthand) - Number(!!b.meta.shorthand))) {
     if (seen.has(c.value) || !packages.length) continue;
     const at = c.meta.base ? packages.filter((p) => p.dir === normalize(c.meta.base)) : packages;
     if ((at.length ? at : packages).some((p) => p.scripts[c.value])) continue;
+    if (c.meta.shorthand && ["", ...packages.map((p) => p.dir)].some(
+      (dir) => existsSync(join(ctx.repo.root, dir, "node_modules", ".bin", c.value)),
+    )) continue;
     // `npm start` falls back to server.js, and a proposed script is not a claim.
     if (c.value === "start" || !toRun(c) || ELSEWHERE.test(c.after) || GONE.test(c.sentence) || FUTURE.test(withoutCode(c.before)) || NEGATED.test(c.before)) continue;
     if (/\b(?:add|script named|an? npm script)\b/i.test(c.before) || inCheckout(c)) continue;
@@ -223,7 +227,10 @@ export const scripts: Check = async (ctx) => {
     const close = nearest(c.value, packages.flatMap((p) => Object.keys(p.scripts)));
     // The script may belong to a repo that this handoff sits outside of.
     const inside = c.block.type === "code" || dirname(ctx.doc.file).startsWith(ctx.repo.root);
-    out.push(finding(inside ? "stale" : "suspect", "script.missing", c, `No package.json here has a "${c.value}" script, so \`${c.raw}\` fails.${close ? ` Did it become "${close}"?` : ""}`));
+    const message = c.meta.shorthand
+      ? `No package.json here has a "${c.value}" script. Check that \`${c.raw}\` is available.`
+      : `No package.json here has a "${c.value}" script, so \`${c.raw}\` fails.`;
+    out.push(finding(inside && !c.meta.shorthand ? "stale" : "suspect", "script.missing", c, message + (close ? ` Did it become "${close}"?` : "")));
   }
   return out;
 };

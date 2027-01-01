@@ -25,12 +25,10 @@ export const inScope = (path: string) => !path.split(/[\\/]/).slice(0, -1).some(
 
 /** Which kind of file this is, or null when Baton has no business reading it. */
 export function docKind(file: string): DocKind | null {
-  // On Windows, join() hands us backslashes; the patterns below use slashes.
-  const path = file.replace(/\\/g, "/");
-  const name = basename(path);
-  if (HANDOFF.test(name)) return TOOLING.test(path) || TOOL_PART.test(path) ? null : "handoff";
-  if (INSTRUCTIONS.test(name) || /\/\.cursor\/rules\/[^/]+\.mdc?$/.test(path)) return "instructions";
-  if (/\/\.github\/instructions\/(?:[^/]+\/)*[^/]+\.instructions\.md$/.test(path)) return "instructions";
+  const name = basename(file);
+  if (HANDOFF.test(name)) return TOOLING.test(file) || TOOL_PART.test(file) ? null : "handoff";
+  if (INSTRUCTIONS.test(name) || /\/\.cursor\/rules\/[^/]+\.mdc?$/.test(file)) return "instructions";
+  if (/\/\.github\/instructions\/(?:[^/]+\/)*[^/]+\.instructions\.md$/.test(file)) return "instructions";
   return null;
 }
 

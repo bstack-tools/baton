@@ -57,3 +57,29 @@ test("dates with ordinal days", () => {
   assert.equal(parseDate("March 3rd, 2027")?.getTime(), new Date(2027, 2, 3).getTime());
   for (const text of ["31st Feb 2026", "20th Dec", "the 20th century", "12th Runs 2026", "12 of March 2026", "Fixed 3 of May 2026 bugs"]) assert.equal(parseDate(text), null, text);
 });
+
+test("reference link definitions extract paths with exact lines, skipping footnotes and prose", () => {
+  const md = [
+    "[a]: docs/one.md",
+    "  [b]: <docs/two.md> \"Two\"",
+    "   [c]: gone.md#setup",
+    "   [d]: ./docs/setup",
+    "    [code]: docs/four.md",
+    "[^1]: docs/foot.md",
+    "[Owner]: n/a",
+    "[Default]: yes/no",
+    "[Note]: important",
+    "[Note]: see docs/gone.md for more",
+    "`[tick]: docs/tick.md`",
+  ].join("\n");
+  const found = extractClaims(readBlocks(md)).filter((c) => c.kind === "link");
+  assert.deepEqual(
+    found.map((c) => [c.line, c.value]),
+    [
+      [1, "docs/one.md"],
+      [2, "docs/two.md"],
+      [3, "gone.md#setup"],
+      [4, "./docs/setup"],
+    ],
+  );
+});

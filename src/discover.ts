@@ -28,6 +28,7 @@ export function docKind(file: string): DocKind | null {
   const name = basename(file);
   if (HANDOFF.test(name)) return TOOLING.test(file) || TOOL_PART.test(file) ? null : "handoff";
   if (INSTRUCTIONS.test(name) || /\/\.cursor\/rules\/[^/]+\.mdc?$/.test(file)) return "instructions";
+  if (/\/\.claude\/rules\/.+\.md$/.test(file)) return "instructions";
   if (/\/\.github\/instructions\/(?:[^/]+\/)*[^/]+\.instructions\.md$/.test(file)) return "instructions";
   return null;
 }

@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { unlinkSync } from "node:fs";
 import { test } from "node:test";
 import { rules, sampleRepo, sandbox, type Sandbox } from "./helpers.ts";
@@ -103,11 +103,11 @@ test("nothing is committed, says a committed file", async (t) => {
 
 test("freshness counts commits, and stops once the newest is named", async (t) => {
   const s = sampleRepo(t);
-  await s.check("# Handoff · updated 20 Dec 2026");
+  await s.check("# Handoff ┬╖ updated 20 Dec 2026");
   s.git("add", "HANDOFF.md");
   s.git("commit", "-qm", "Handoff");
   for (let i = 0; i < 11; i++) s.git("commit", "-q", "--allow-empty", "-m", `change ${i}`);
-  const [f] = await s.check("# Handoff · updated 20 Dec 2026");
+  const [f] = await s.check("# Handoff ┬╖ updated 20 Dec 2026");
   assert.equal(f.rule, "handoff.behind");
   assert.match(f.message, /^11 commits landed/);
   assert.match(f.detail!, /"change 10"/);
@@ -161,7 +161,7 @@ test("an all-digit sha still counts as naming the newest commit", async (t) => {
     sha = s.git("rev-parse", "HEAD").slice(0, 7);
   }
   assert.match(sha, /^\d{7}$/);
-  assert.deepEqual(rules(await s.check(`# Handoff · updated 24 Dec 2026\n\nMain is at ${sha}.`, "HANDOFF.md", true)), []);
+  assert.deepEqual(rules(await s.check(`# Handoff ┬╖ updated 24 Dec 2026\n\nMain is at ${sha}.`, "HANDOFF.md", true)), []);
 });
 
 test("noise found on public repos stays quiet", async (t) => {
@@ -312,7 +312,7 @@ test("latest release: this repo's, not a dependency's", async (t) => {
 test("a date in an open box is a deadline only when it says so", async (t) => {
   const s = sandbox(t);
   const overdue = async (item: string) => rules(await s.check(`- [ ] ${item}`)).length === 1;
-  for (const item of ["Ship by 20 Dec 2026", "Release (due: 2026-12-20)", "**2026-12-20** Release", "Release 📅 2026-12-20", "Found 1 Dec 2026, fix before 20 Dec 2026"]) assert.ok(await overdue(item), item);
+  for (const item of ["Ship by 20 Dec 2026", "Release (due: 2026-12-20)", "**2026-12-20** Release", "Release ≡ƒôà 2026-12-20", "Found 1 Dec 2026, fix before 20 Dec 2026"]) assert.ok(await overdue(item), item);
   for (const item of ["The scan is slow. Measured 2026-10-07.", "ESLint 10 is out (10.12.0 on 2026-10-06)", "Loose match (reviewer, 2026-10-07; stays medium)", "Ship by 20 Jan 2027"]) assert.ok(!(await overdue(item)), item);
 });
 
@@ -338,7 +338,7 @@ test("branches named in notes about finished work are not directions", async (t)
   const found = async (text: string) => rules(await s.check(text));
   assert.deepEqual(await found("The work is on `feat/one`."), ["branch.missing"]);
   assert.deepEqual(await found("- Branch: `feat/one`"), ["branch.missing"]);
-  assert.deepEqual(await found("- ✅ Parser (session 7, `feat/one`)."), []);
+  assert.deepEqual(await found("- Γ£à Parser (session 7, `feat/one`)."), []);
   assert.deepEqual(await found("- [x] Parser (session 7, `feat/one`)."), []);
   assert.deepEqual(await found("- **Day 9 update (12 Nov 2026, branch `feat/one`):** 395 tests pass."), []);
   assert.deepEqual(await found("## Branch feat/one (12 Dec; merged into main as 9f910b8)"), []);
@@ -552,4 +552,160 @@ test("pnpm and yarn shorthand stays quiet without evidence of a missing script",
   assert.deepEqual(rules(await s.check(commands)), []);
   s.write("package-lock.json", "{}");
   assert.deepEqual(rules(await s.check(commands)), ["manager.mismatch"]);
+});
+
+test("commands: validates Deno tasks", async (t) => {
+  const s = sampleRepo(t);
+
+  s.write(
+    "deno.json",
+    JSON.stringify({
+      tasks: {
+        lint: "deno lint",
+        test: "deno test",
+      },
+    }),
+  );
+
+  assert.deepEqual(
+    rules(await s.check("Run `deno task lint` and `deno task test`.", "AGENTS.md")),
+    [],
+  );
+
+  assert.deepEqual(
+    rules(await s.check("Run `deno task missing`.", "AGENTS.md")),
+    ["task.missing"],
+  );
+});
+
+test("commands: reports missing Deno task when deno.json has no tasks", async (t) => {
+  const s = sampleRepo(t);
+
+  s.write("deno.json", JSON.stringify({}));
+
+  assert.deepEqual(
+    rules(await s.check("Run `deno task lint`.", "AGENTS.md")),
+    ["task.missing"],
+  );
+});
+
+test("commands: accepts object-valued Deno tasks", async (t) => {
+  const s = sampleRepo(t);
+
+  s.write(
+    "deno.json",
+    JSON.stringify({
+      tasks: {
+        lint: {
+          command: "deno lint",
+        },
+      },
+    }),
+  );
+
+  assert.deepEqual(
+    rules(await s.check("Run `deno task lint`.", "AGENTS.md")),
+    [],
+  );
+});
+
+test("commands: finds tasks in nested deno.json", async (t) => {
+  const s = sampleRepo(t);
+
+  s.write(
+    "web/deno.json",
+    JSON.stringify({
+      tasks: {
+        lint: "deno lint",
+      },
+    }),
+  );
+
+  assert.deepEqual(
+    rules(await s.check("Run `deno task lint`.", "AGENTS.md")),
+    [],
+  );
+});
+
+test("commands: ignores deno.jsonc and malformed deno.json", async (t) => {
+  const jsonc = sampleRepo(t);
+
+  jsonc.write(
+    "deno.jsonc",
+    JSON.stringify({
+      tasks: {
+        lint: "deno lint",
+      },
+    }),
+  );
+
+  assert.deepEqual(
+    rules(await jsonc.check("Run `deno task lint`.", "AGENTS.md")),
+    [],
+  );
+
+  const malformed = sampleRepo(t);
+
+  malformed.write(
+    "deno.json",
+    `{
+      // Deno configuration with comments
+      "tasks": {}
+    }`,
+  );
+
+  assert.deepEqual(
+    rules(await malformed.check("Run `deno task lint`.", "AGENTS.md")),
+    [],
+  );
+});
+
+test("commands: validates Deno tasks only when instructed to run", async (t) => {
+  const s = sampleRepo(t);
+
+  s.write("deno.json", JSON.stringify({ tasks: {} }));
+
+  assert.deepEqual(
+    rules(await s.check("There is no `deno task lint` command.", "AGENTS.md")),
+    [],
+  );
+
+  assert.deepEqual(
+    rules(await s.check("Running `deno task lint` would help.", "AGENTS.md")),
+    [],
+  );
+
+  assert.deepEqual(
+    rules(await s.check("```sh\ndeno task lint\n```", "AGENTS.md")),
+    ["task.missing"],
+  );
+});
+
+test("commands: package.json scripts also satisfy Deno tasks", async (t) => {
+  const s = sampleRepo(t);
+
+  s.write(
+    "nested/package.json",
+    JSON.stringify({
+      scripts: {
+        lint: "eslint .",
+      },
+    }),
+  );
+
+  assert.deepEqual(
+    rules(await s.check("Run `deno task lint`.", "AGENTS.md")),
+    [],
+  );
+});
+
+test("commands: ignores deno.json when deno.jsonc also exists", async (t) => {
+  const s = sampleRepo(t);
+  s.write("deno.json", JSON.stringify({ tasks: { build: "deno compile" } }));
+  s.write("deno.jsonc", '{ "tasks": { "lint": "deno lint" } }');
+
+  assert.deepEqual(
+    rules(await s.check("Run `deno task lint` before pushing.", "AGENTS.md")),
+    [],
+  );
 });

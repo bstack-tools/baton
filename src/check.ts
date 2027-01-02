@@ -19,7 +19,7 @@ const GITHUB_CHECKS: Check[] = [github.refStates, github.replies, github.pullOpe
 const REPO_CHECKS: Check[] = [
   repo.commits, repo.latestCommit, repo.branches, repo.branchesKept, repo.currentBranch, repo.notPushed,
   repo.tree, repo.release, repo.freshness,
-  files.scripts, files.makeTargets, files.packageManager,
+  files.scripts, files.makeTargets, files.tasks, files.packageManager,
 ];
 
 export interface Options {

@@ -284,6 +284,50 @@ export const makeTargets: Check = async (ctx) => {
     .map((c) => finding("stale", "make.missing", c, `The Makefile has no "${c.value}" target, so \`${c.raw}\` fails.`));
 };
 
+/** `deno task x` needs a task in deno.json or a package.json script. */
+export const tasks: Check = async (ctx) => {
+  const wanted = claimsOf(ctx, "task");
+  if (!wanted.length) return [];
+
+  const { readFile } = await import("node:fs/promises");
+  const { names } = await ctx.repo.files();
+
+// deno.jsonc is intentionally not parsed.
+if ((names.get("deno.jsonc") ?? []).length) return [];
+
+const denoFiles = names.get("deno.json") ?? [];
+if (!denoFiles.length) return [];
+  const denoTasks = new Set<string>();
+
+  for (const file of denoFiles) {
+    const text = await readFile(join(ctx.repo.root, file), "utf8").catch(() => "");
+    try {
+      const config = JSON.parse(text);
+      Object.keys(config.tasks ?? {}).forEach((task) => denoTasks.add(task));
+    } catch {
+      return [];
+    }
+  }
+
+  const packages = await ctx.repo.packages();
+  const packageScripts = new Set(packages.flatMap((p) => Object.keys(p.scripts)));
+
+  return wanted
+    .filter((c) =>
+      !denoTasks.has(c.value) &&
+      !packageScripts.has(c.value) &&
+      toRun(c) &&
+      !inCheckout(c) &&
+      !ELSEWHERE.test(c.after) &&
+      !NEGATED.test(c.before) &&
+      !GONE.test(c.sentence) &&
+      !FUTURE.test(withoutCode(c.before))
+    )
+    .map((c) =>
+      finding("stale", "task.missing", c, `No deno.json, deno.jsonc, or package.json defines the "${c.value}" task, so \`${c.raw}\` fails.`)
+    );
+};
+
 /** Instructions that use one package manager in a repo locked to another. */
 export const packageManager: Check = async (ctx) => {
   const locks: Record<string, string> = { "package-lock.json": "npm", "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "bun.lock": "bun", "bun.lockb": "bun" };

@@ -36,3 +36,18 @@ test("codes that repaint a terminal are not printed", () => {
   const f = { ...finding("stale"), message: "a\u001b[2Jb\u202ec" };
   assert.doesNotMatch(formatReport([result(f)], { cwd: "/r", colour: false, notes: false }), /[\u001b\u202e]/);
 });
+
+test("report counts checked Deno tasks", () => {
+  const r: Result = {
+    ...result(),
+    checked: { task: 1 },
+  };
+
+  const text = formatReport([r], {
+    cwd: "/r",
+    colour: false,
+    notes: false,
+  });
+
+  assert.match(text, /Checked 1 Deno task/);
+});

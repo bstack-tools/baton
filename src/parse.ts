@@ -103,6 +103,7 @@ export function readBlocks(source: string): Block[] {
 
 const PM_RUN = /^(npm|pnpm|yarn|bun)\s+(?:(?:--prefix|-C|--filter|--cwd|-w)\s+\S+\s+)?(?:run(?:-script)?\s+(?:(?:--prefix|-C|--filter|--cwd|-w|--workspace)[\s=]+\S+\s+)?(\w[\w:.-]*)(?=\s|$)|(test|start)\b)/;
 const PM_SHORTHAND = /^(pnpm|yarn)\s+(build|dev|lint|format|typecheck)(?=\s|$)/;
+const DENO_TASK = /^deno\s+task\s+([A-Za-z0-9][\w:.-]*)(?=\s|$)/;
 const FILE_RUNNER = /^(?:node|python3?|bash|sh|zsh|tsx|bun|deno run|swift|uv run(?:\s+python3?)?)\s+/;
 const NAME = "[A-Za-z0-9][\\w.-]*(?:/[\\w.-]+)*";
 const BRANCH_IN_PROSE = new RegExp(
@@ -167,7 +168,7 @@ export function extractClaims(blocks: Block[]): Claim[] {
         // An untagged fence is often output or a diagram, so only take lines
         // that start with a known runner.
         const cmd = text.trim().replace(/^\$\s+/, "").replace(/\s#\s.*$/, "");
-        if (block.lang || PM_RUN.test(cmd) || FILE_RUNNER.test(cmd)) command(cmd, text.indexOf(cmd), add);
+        if (block.lang || PM_RUN.test(cmd) || DENO_TASK.test(cmd) || FILE_RUNNER.test(cmd)) command(cmd, text.indexOf(cmd), add);
       }
       continue;
     }
@@ -256,6 +257,11 @@ function command(cmd: string, at: number, add: Add): void {
     }
     // "cd <your-app>" and "cd $APP" could be anywhere, and so could what runs there.
     if (/^cd\s+["']?[<$]/.test(text)) return;
+    const denoTask = DENO_TASK.exec(text);
+    if (denoTask) {
+    add("task", index, text, denoTask[1], { base });
+    continue;
+    }
     const pm = PM_RUN.exec(text);
     if (pm) {
       const name = pm[2] ?? pm[3];

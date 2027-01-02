@@ -5,7 +5,7 @@ import { plural } from "./text.ts";
 const COLOUR: Record<Severity, string> = { stale: "31", suspect: "33", note: "2" };
 const KINDS: Record<string, string> = {
   commit: "commit", branch: "branch", ref: "PR/issue ref", path: "path", link: "link",
-  script: "script", make: "make target", metric: "count", checkbox: "checkbox",
+  script: "script", make: "make target", task: "Deno task", metric: "count", checkbox: "checkbox",
 };
 
 export interface ReportOptions {

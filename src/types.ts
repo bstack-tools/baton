@@ -47,6 +47,7 @@ export type ClaimKind =
   | "link"
   | "script"
   | "make"
+  | "task"
   | "metric"
   | "checkbox";
 

@@ -312,7 +312,7 @@ test("latest release: this repo's, not a dependency's", async (t) => {
 test("a date in an open box is a deadline only when it says so", async (t) => {
   const s = sandbox(t);
   const overdue = async (item: string) => rules(await s.check(`- [ ] ${item}`)).length === 1;
-  for (const item of ["Ship by 20 Dec 2026", "Release (due: 2026-12-20)", "**2026-12-20** Release", "Release ≡ƒôà 2026-12-20", "Found 1 Dec 2026, fix before 20 Dec 2026"]) assert.ok(await overdue(item), item);
+  for (const item of ["Ship by 20 Dec 2026", "Release (due: 2026-12-20)", "**2026-12-20** Release", "Release 📅 2026-12-20", "Found 1 Dec 2026, fix before 20 Dec 2026"]) assert.ok(await overdue(item), item);
   for (const item of ["The scan is slow. Measured 2026-10-07.", "ESLint 10 is out (10.12.0 on 2026-10-06)", "Loose match (reviewer, 2026-10-07; stays medium)", "Ship by 20 Jan 2027"]) assert.ok(!(await overdue(item)), item);
 });
 
